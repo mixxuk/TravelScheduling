@@ -32,7 +32,7 @@ agent-start → 작업표의 담당이 구현 → 필수 검사 → 커밋·푸�
 ```bash
 npm install -g @openai/codex
 codex login
-gh repo clone minuk1749/TravelScheduling ~/agent-work/TravelScheduling
+gh repo clone mixxuk/TravelScheduling ~/agent-work/TravelScheduling
 cd ~/agent-work/TravelScheduling && git checkout develop
 bash scripts/agent/install-launchd.sh
 ```

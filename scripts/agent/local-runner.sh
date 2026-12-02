@@ -12,7 +12,7 @@
 #
 # 환경 변수
 #   AGENT_WORKDIR  러너 전용 클론 위치 (기본: ~/agent-work/TravelScheduling). 이 폴더에서 직접 작업하지 말 것.
-#   AGENT_REPO     기본: minuk1749/TravelScheduling
+#   AGENT_REPO     기본: mixxuk/TravelScheduling
 #   CODEX_MODEL    지정하면 .github/agent/models.json보다 우선 (보통 비워 둔다)
 #
 # macOS 기본 bash(3.2)에서 동작하도록 작성했다. 스크립트가 실행 중에 git pull로 바뀌어도
@@ -21,7 +21,7 @@
 main() {
   set -euo pipefail
 
-  REPO="${AGENT_REPO:-minuk1749/TravelScheduling}"   # 함수들에서 쓰므로 전역
+  REPO="${AGENT_REPO:-mixxuk/TravelScheduling}"   # 함수들에서 쓰므로 전역
   local WORKDIR="${AGENT_WORKDIR:-$HOME/agent-work/TravelScheduling}"
   LOCK="${WORKDIR}.lock"   # EXIT trap에서 쓰므로 전역
   FAILFILE="${WORKDIR}.codex-failures"   # Codex 연속 실패 횟수 (전역)

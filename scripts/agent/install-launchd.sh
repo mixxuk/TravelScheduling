@@ -25,7 +25,7 @@ gh auth status >/dev/null 2>&1 || { echo "gh 로그인이 필요함: gh auth log
 
 if [ ! -d "$WORKDIR/.git" ]; then
   mkdir -p "$(dirname "$WORKDIR")"
-  gh repo clone "${AGENT_REPO:-minuk1749/TravelScheduling}" "$WORKDIR"
+  gh repo clone "${AGENT_REPO:-mixxuk/TravelScheduling}" "$WORKDIR"
 fi
 
 mkdir -p "$HOME/Library/LaunchAgents" "$(dirname "$LOG")"
