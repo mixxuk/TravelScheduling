@@ -15,3 +15,5 @@ test-results/
 # `expo prebuild`가 app.config.ts에서 만드는 네이티브 프로젝트(docs/mobile-install.md)
 apps/mobile/ios/
 apps/mobile/android/
+# 부하 테스트 시드가 쓰는 토큰 파일: 살아 있는 Bearer 토큰(docs/load-tests/README.md). 위 `out/`과 별개로 명시한다.
+apps/server/load/out/

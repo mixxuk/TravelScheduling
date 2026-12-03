@@ -1,0 +1,89 @@
+# Load test environment (T31): the production server build and PostgreSQL 16, each with its own CPU and memory limit.
+# Run from apps/server/load (docs/load-tests/README.md). Settings come from ./.env (copy .env.example); every value has
+# a default here. Google is never called: the server preloads load/google-doubles.mjs and uses fake keys only.
+name: travel-load
+
+x-server-image: &server-image
+  image: travel-load-server:local
+  build:
+    context: ../../..
+    dockerfile: apps/server/load/Dockerfile
+
+x-database-url: &database-url postgresql://load:load@db:5432/load
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: load
+      POSTGRES_PASSWORD: load
+      POSTGRES_DB: load
+    command:
+      - postgres
+      - -c
+      - max_connections=${LOAD_DB_MAX_CONNECTIONS:-100}
+      - -c
+      - shared_buffers=${LOAD_DB_SHARED_BUFFERS:-128MB}
+    # Published on the loopback interface only, for `npm run load:seed` on the host.
+    ports:
+      - 127.0.0.1:${LOAD_DB_PORT:-55432}:5432
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U load -d load]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          cpus: "${LOAD_DB_CPUS:-1}"
+          memory: ${LOAD_DB_MEMORY:-1g}
+
+  # Applies the migrations once per `up`, then exits; the server waits for it.
+  migrate:
+    <<: *server-image
+    command: [npm, run, migrate]
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  server:
+    <<: *server-image
+    init: true
+    environment:
+      DATABASE_URL: *database-url
+      # The only switch that turns the Google doubles on. Places/Routes keys are fixed fakes (not read from .env), and the
+      # empty mobile client list rejects every Google sign-in: load users get sessions from `npm run load:seed`.
+      NODE_OPTIONS: --import ./load/google-doubles.mjs
+      GOOGLE_PLACES_API_KEY: fake-load-test-key
+      GOOGLE_ROUTES_API_KEY: fake-load-test-key
+      GOOGLE_MOBILE_CLIENT_IDS: ""
+      FAKE_GOOGLE_LATENCY: ${FAKE_GOOGLE_LATENCY:-}
+      FAKE_GOOGLE_ERROR_RATE: ${FAKE_GOOGLE_ERROR_RATE:-}
+      FAKE_GOOGLE_ERROR_STATUS: ${FAKE_GOOGLE_ERROR_STATUS:-}
+      FAKE_GOOGLE_TIMEOUT_RATE: ${FAKE_GOOGLE_TIMEOUT_RATE:-}
+      FAKE_GOOGLE_HANG_MS: ${FAKE_GOOGLE_HANG_MS:-}
+      FAKE_GOOGLE_SEED: ${FAKE_GOOGLE_SEED:-}
+    ports:
+      - 127.0.0.1:${LOAD_SERVER_PORT:-3000}:3000
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # Ready once an unauthenticated API call answers 401 (the server has no home page).
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/trips').then(r => process.exit(r.status === 401 ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    deploy:
+      resources:
+        limits:
+          cpus: "${LOAD_SERVER_CPUS:-1}"
+          memory: ${LOAD_SERVER_MEMORY:-512m}
+
+volumes:
+  db-data:

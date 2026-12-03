@@ -15,6 +15,7 @@ npm run typecheck      # 앱·서버 Next 타입 + 공용 strict 타입 검사
 npm run build          # 앱 iOS·Android export + 서버(API·공유 페이지) + core·토큰 JS/선언 파일
 npm test               # 앱·서버·core·토큰 전체 (DB는 DATABASE_URL 필요)
 npm run test:e2e       # 서버 Bearer HTTP 종단 시나리오·공유 페이지 (Playwright chromium, DATABASE_URL 필요)
+npm run load:seed      # 부하용 사용자·세션·여행 시드 (DATABASE_URL 필요, docs/load-tests/README.md)
 ```
 
 CI는 PostgreSQL 16에서 `npm ci → lint → typecheck → build → test` 순서로 실행한다. Claude 작업은 구현·검증·게시를 각각 별도 러너에서 실행한다. 검증 러너가 확인한 Git 커밋을 게시 러너가 같은 번들에서 읽어 PR에 올린다. 자동 작업 PR의 검사와 머지 기록은 [자동 협업 루프](agent-loop.md#리뷰-판정과-머지)를 참고한다.
@@ -41,6 +42,7 @@ CI는 PostgreSQL 16에서 `npm ci → lint → typecheck → build → test` 순
 | `apps/server/src/components/itinerary/` | 공유 열람 페이지 표시 컴포넌트: 익명 조회·재시도(`shared.tsx`), 지도(`map.tsx`, 브라우저 Maps 어댑터 `google-map.ts`), 타임라인·효율(`timeline.tsx`), 진단(`diagnostics.tsx`). T10·T11·T13 웹 편집 컴포넌트는 T25에서 삭제 | core 표시 변환·DTO, 공개 GET `/api/share/[token]` | DB·비밀 키, 편집·소유자 API |
 | `apps/server/src/trips/` | T10 입력 검증 재내보내기·생성 HTTP·서버 조립 | 인증, 여행 생성·도시 프로필 저장소 | 전체 동선 생성 |
 | `apps/server/src/settings/` | 저장소 포트(`model.ts`)·서비스·HTTP·조립, core 설정 DTO·검증·계산 재내보내기 | scheduler 공개 함수, 저장소 포트, 인증 | 전체 경로 생성 중복 구현 |
+| `apps/server/load/` | **T31 부하 테스트 도구.** 가짜 Google 응답(`google/responses.ts`, e2e 대역과 공유), 가짜 `fetch` 조립(`google/fake-fetch.ts`), 지연·실패 설정(`google/faults.ts`), 미리 불러오는 진입 파일(`google-doubles.mjs`), 부하용 사용자·세션·여행 시드(`seed.ts`, `seed/`), Docker 구성(`compose.yaml`, `Dockerfile`, `.env.example`) | 서버의 `opaque-token`·세션 저장소·여행 생성 저장소, core 여행 생성 검증 | `src/`에서의 import(서버 코드는 이 폴더를 모른다), 실제 Google 호출·키 |
 | `apps/server/tests/`, `packages/core/tests/` | 순수 함수·SQL·HTTP·구조 검사. `fixtures/`(가짜 외부 응답), `helpers/database.ts` | 모든 모듈 | 실제 Google 키 |
 | `packages/core/src/contracts/` | 공용 DTO·검증·설정 계산. `trips/`, `settings/`, `results/`, `itinerary.ts`, `places.ts`, `travel-time.ts`, `sharing.ts`, `errors.ts`(T18 오류 `code` 목록) | core 내부, Temporal | 서버 포트, Node·DB·네트워크·React·React Native |
 | `packages/core/src/presentation/` | 표시 변환·한국어 라벨 | core DTO, Temporal | 화면 프레임워크·I/O |
@@ -108,7 +110,7 @@ CI는 PostgreSQL 16에서 `npm ci → lint → typecheck → build → test` 순
 - `apps/server/tests/e2e/journey.spec.ts`: 앱이 하는 HTTP 호출로 흐름 1–10(로그인 → 여행 생성 → 생활 설정 → 수용량 초과 → 필수 선택 → 재검증 → 결과 → 수정 → 공유 → 탈퇴)을 검증한다. T15의 웹 화면 시나리오를 대체한다.
 - **실제 `next start` 서버·세션 API·라우트·서비스·PostgreSQL을 그대로 쓰고 Google만 대체한다.** 저장 결과는 DB 조회(`mobile_sessions`의 해시, `trips`, `trip_places`)로도 확인하고, 설정·제약 변경과 계산·경로 모양·공유가 같은 저장 상태를 읽는다.
   - 로그인: `tests/e2e/support/google-key.ts`가 실행마다 가짜 RS256 키를 만들고(`playwright.config.ts`가 러너 프로세스에서 한 번, 서버·워커는 환경 변수로 상속), 테스트가 그 키로 서명한 ID 토큰을 `POST /api/session`에 보내 Bearer 토큰을 받는다.
-  - 서버 쪽: `tests/e2e/support/google-doubles.mjs`를 `NODE_OPTIONS=--import`로 서버에 미리 불러와 Google JWKS(`www.googleapis.com/oauth2/v3/certs`), Places, Routes로 가는 `fetch`만 결정적 응답으로 바꾼다.
+  - 서버 쪽: `tests/e2e/support/google-doubles.mjs`를 `NODE_OPTIONS=--import`로 서버에 미리 불러와 Google JWKS(`www.googleapis.com/oauth2/v3/certs`), Places, Routes로 가는 `fetch`만 결정적 응답으로 바꾼다. Places·Routes 응답은 T31부터 부하 대역과 같은 `load/google/responses.ts`를 쓴다.
   - 요청: `tests/e2e/support/app-client.ts`의 `AppClient`가 `apps/mobile/src/api`와 같은 경로·본문·`Idempotency-Key`를 쓴다. 필수 장소 선택은 `revision`·`constraints`만, 결과 수정(`editConstraints`)은 앱의 `use-itinerary.ts`처럼 새 `operationId`와 조회한 `writeVersion`을 보내고 영수증과 이전 쓰기 버전의 409를 확인한다. `TOKYO` 도시 프로필 upsert(`journey.spec.ts`)와 경로 모양 스펙의 사용자·세션·여행 준비(`support/route-shapes-seed.ts`의 `registerRouteShapesSeed`, 스펙의 유일한 DB 준비)는 모두 `openRunDatabase`의 준비 단계로만 실행해 스키마 확인이 성공한 뒤에만 쓴다. 스펙은 행을 지우지 않으며, 실행 스키마 삭제가 정리를 맡는다.
   - DB 격리: `tests/e2e/support/database.ts`의 `isolateDatabase`를 `playwright.config.ts`가 호출한다. 이 함수는 실행마다 임시 스키마 `e2e_<uuid>`를 정하고, `DATABASE_URL`의 기존 `options`를 유지한 채 끝에 `-c search_path=<스키마>`를 덧붙인다. 서버와 워커는 이 값을 상속한다. `global-setup.ts`는 스키마를 만들고 연결의 `current_schema()`가 그 스키마인지 확인한 뒤 마이그레이션을 적용하며, 실행이 끝나면 스키마를 삭제한다. 기본 스키마는 읽지 않는다. DB를 쓰는 스펙은 `openRunDatabase(test, prepare?)`로 풀을 만들어 시작 때 같은 스키마 확인 후에만 준비하고, 끝날 때는 풀만 닫는다(행 삭제 없음, 스키마 삭제가 정리). `tests/e2e-database.test.ts`(`npm test`)는 기존 `TOKYO` 행이 그대로 남는지, 복수 스키마·`statement_timeout`·이스케이프한 공백으로 끝나는 옵션이 실제 연결에서 유지되는지, 데이터베이스 CREATE만 있는 비슈퍼유저 계정이 기본 테이블을 읽지 못해도 설정·정리가 되는지, 스키마가 다른 연결에서 스펙 준비가 실패해도 그 스키마의 같은 Google ID 사용자가 남는지, 경로 모양 스펙의 준비가 그 스키마에 사용자·세션·여행·일정을 쓰지 않는지 회귀 검사한다.
   - 공유 페이지: 같은 시나리오가 375px 브라우저로 `/share/[token]`을 열어 디자인 토큰·글꼴·타임라인·편집 제어 부재를 확인한다. `tests/helpers/e2e-maps.ts`가 `google.maps.importLibrary`를 기록용 스텁으로 바꿔 실제 `GoogleResultMap`이 만든 마커 상태를 읽는다.
@@ -199,4 +201,11 @@ T17 구현·대안·검증: [결정](decisions/T17-npm-workspaces.md). core는 T
 
 - 앱은 출시하지 않고, 부하 테스트로 서버 장애를 재현·해결하는 실험에 쓴다. 화면과 디자인은 동결한다. 작업과 완료 기준: [요구사항 §5 부하 테스트 실험](requirements.md).
 - 부하 실행에서 Google API는 가짜 응답만 쓴다(기존 `apps/server/tests/e2e/support/google-doubles.mjs` 방식). 실제 키로 부하를 걸지 않는다.
-- 1차 환경은 사람의 Mac에서 Docker(서버·PostgreSQL에 자원 한도)이고, 측정 결과는 `docs/load-tests/`에 남긴다. 새 모듈 위치는 T31이 정하고 이 문서에 반영한다.
+- 1차 환경은 사람의 Mac에서 Docker(서버·PostgreSQL에 자원 한도)이고, 측정 결과는 `docs/load-tests/`에 남긴다.
+
+## T31 부하 테스트 환경
+
+- 위치: `apps/server/load/`(서버 워크스페이스라 서버의 lint·typecheck·test가 검사한다). 실행 안내는 [docs/load-tests/README.md](load-tests/README.md).
+- 가짜 Google: `load/google-doubles.mjs`를 `NODE_OPTIONS=--import`로 서버에 미리 불러와 `globalThis.fetch`를 `google/fake-fetch.ts`의 함수로 바꾼다. Places·Routes는 `google/responses.ts`(e2e 대역 `tests/e2e/support/google-doubles.mjs`와 공유)가 결정적으로 응답하고, `google/faults.ts`가 `FAKE_GOOGLE_*`의 지연(고정·균등·정규)·HTTP 오류·응답 없음을 적용한다. 다른 `googleapis.com` 주소는 404다. 불러오지 않으면 `fetch`는 Node 기본 구현 그대로이고, `src/`는 `load/`를 import하지 않는다(`tests/load-preload.test.ts`).
+- Docker: `load/compose.yaml`의 `db`(postgres:16) → `migrate` → `server`(`load/Dockerfile`: 서버 워크스페이스만 `npm ci` 후 `next build`/`next start`). `db`·`server`의 CPU·메모리 한도와 DB 설정은 `load/.env`의 `LOAD_*`(기본값은 `.env.example`과 같음). Google 키는 compose에 고정한 가짜 값만 쓴다. `tests/load-compose.test.ts`가 `docker compose config`를 검사한다(Docker가 없고 `CI`가 없으면 건너뜀).
+- 시드: `npm run load:seed -- --users N --trips M` → `load/seed/users.ts`가 사용자(집합 삽입), 세션(`PostgresMobileSessionStore.issue`, 토큰 해시만 저장), 여행(`insertTrip`, 입력은 `seed/trips.ts`가 `parseTripCreation`으로 검증)을 만들고 토큰 목록을 Git에서 제외한 `load/out/tokens.json`(권한 600)에 쓴다. 서버에 테스트용 로그인 경로는 없다(`tests/load-seed-db.test.ts`). [T31 결정](decisions/T31-load-test-environment.md)

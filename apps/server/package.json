@@ -14,7 +14,8 @@
     "build": "next build",
     "test": "tsx --test tests/*.test.ts",
     "migrate": "tsx scripts/migrate.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "load:seed": "tsx load/seed.ts"
   },
   "dependencies": {
     "@googlemaps/js-api-loader": "^2.1.3",

@@ -782,6 +782,7 @@ export const documentedResultMap: [
 ID 토큰 서명 키(JWKS)·Places·Routes `fetch`에 결정적으로 답하고, [실행별 가짜 서명 키](../apps/server/tests/e2e/support/google-key.ts)로 만든 ID 토큰을 테스트가 `POST /api/session`에 보낸다.
 [앱 요청 도우미](../apps/server/tests/e2e/support/app-client.ts)는 `apps/mobile/src/api`와 같은 경로·본문·`Idempotency-Key`로 흐름 1–10을 호출한다.
 공유 열람 페이지는 같은 시나리오에서 브라우저(375px, 지도 스텁)로 확인하고, `sharing.spec.ts`·`route-shapes-auth.spec.ts`가 공유 페이지와 경로 모양 인증을 따로 검사한다.
+T31부터 Places·Routes 응답 생성은 [부하 테스트 대역](../apps/server/load/google/responses.ts)과 공유한다. 부하 환경(`apps/server/load/`)은 같은 미리 불러오기 방식에 지연·실패 설정을 더한다([T31 결정](decisions/T31-load-test-environment.md)).
 
 ### 13.7 디자인 토큰 위치
 
