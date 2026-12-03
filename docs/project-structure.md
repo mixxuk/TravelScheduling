@@ -194,3 +194,9 @@ T17 구현·대안·검증: [결정](decisions/T17-npm-workspaces.md). core는 T
 - 결과 화면 상단의 공유 버튼은 `screens/result/share-sheet.tsx`를 연다. 발급·재발급은 `api/sharing.ts`의 Bearer POST `/api/trips/[id]/share`를 사용한다. 서버 주소와 검증된 `/share/{token}`을 합쳐 OS 공유 시트로 보낸다.
 - `(app)/_layout.tsx`가 로그인 보호 그룹을 만들고 `내 여행`의 계정 버튼으로 `/account`를 연다. 로그아웃은 기존 `DELETE /api/session`, 확인한 탈퇴는 `DELETE /api/account`를 사용한다. 탈퇴 성공 뒤 `SessionManager`가 기기 토큰을 지우면 보호 그룹이 닫히고 로그인 화면이 열린다.
 - 공개 웹 `/share/[token]`은 T14 지도·일정 표시와 익명 GET을 유지한다. 페이지 스타일과 CSS 변수는 `app/share/[token]/`에 있다. 앱과 웹이 design-tokens의 색·글자 값과 Pretendard 글꼴을 공유한다. [T24 결정](decisions/T24-mobile-sharing-and-account.md)
+
+## 부하 테스트 실험 계획 (T31–T33, 2026-12-03)
+
+- 앱은 출시하지 않고, 부하 테스트로 서버 장애를 재현·해결하는 실험에 쓴다. 화면과 디자인은 동결한다. 작업과 완료 기준: [요구사항 §5 부하 테스트 실험](requirements.md).
+- 부하 실행에서 Google API는 가짜 응답만 쓴다(기존 `apps/server/tests/e2e/support/google-doubles.mjs` 방식). 실제 키로 부하를 걸지 않는다.
+- 1차 환경은 사람의 Mac에서 Docker(서버·PostgreSQL에 자원 한도)이고, 측정 결과는 `docs/load-tests/`에 남긴다. 새 모듈 위치는 T31이 정하고 이 문서에 반영한다.
