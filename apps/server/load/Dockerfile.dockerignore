@@ -1,0 +1,16 @@
+# Build context: repository root (load/compose.yaml). Only what the server image copies is sent.
+**
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!apps/mobile/package.json
+!apps/server/**
+!packages/core/**
+!packages/design-tokens/**
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+apps/server/load/out
+apps/server/playwright-report
+apps/server/test-results
